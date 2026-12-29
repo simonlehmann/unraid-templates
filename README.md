@@ -47,6 +47,7 @@ instead).
 | --- | --- |
 | [step-ca](step-ca/) | Private online certificate authority ([smallstep/step-ca](https://github.com/smallstep/certificates)) — issue TLS/SSH certs and run your own ACME server. |
 | [MailRules](mailrules/) | Sorts incoming email over IMAP with rules written in plain English ([TurtleByte-IN/mailrules](https://github.com/TurtleByte-IN/mailrules)) — use a local Ollama model or a cloud one. |
+| [mnemory](mnemory/) | Long-term memory for AI assistants over MCP ([cognisrun/mnemory](https://github.com/cognisrun/mnemory)) — works with Claude Code, ChatGPT, Open WebUI and more, using OpenAI or a local model. |
 
 ## Repository structure
 

@@ -1,0 +1,86 @@
+<Container version="2">
+  <Name>mnemory</Name>
+  <Repository>ghcr.io/cognisrun/mnemory:latest</Repository>
+  <Registry>https://github.com/cognisrun/mnemory/pkgs/container/mnemory</Registry>
+  <Network>bridge</Network>
+  <Shell>bash</Shell>
+
+  <Privileged>false</Privileged>
+
+  <!-- Runs as nobody:users (99:100), like other Unraid appdata, instead of the image's root.
+       Don't add a read-only root filesystem or a tmpfs on /tmp: the image keeps its bundled BM25 search
+       model in /tmp/fastembed_cache and needs a writable temporary directory, so either one stops
+       it from starting. -->
+  <ExtraParams>--user 99:100 --cap-drop=ALL --security-opt=no-new-privileges:true</ExtraParams>
+
+  <Icon>https://raw.githubusercontent.com/simonlehmann/unraid-templates/main/mnemory/icon.png</Icon>
+  <WebUI>http://[IP]:[PORT:8050]/ui/</WebUI>
+
+  <Overview>
+Long-term memory for your AI agents and assistants. mnemory is a
+self-hosted MCP server that remembers facts, preferences and decisions
+across conversations, for Claude Code, ChatGPT, Open WebUI, Cursor and any
+other MCP-compatible client.
+
+It extracts facts from what you tell it, removes duplicates, resolves
+contradictions and lets old context expire. A built-in web UI lets you
+search, browse, edit and check what is stored. There is a REST API too.
+
+Everything is stored in one appdata folder, with an embedded vector
+database, so no other containers are needed. An external Qdrant server is
+optional.
+
+It needs a language model and an embedding model, from OpenAI or any
+OpenAI-compatible server, including Ollama on your LAN. With a cloud
+provider, the text being remembered and searched is sent to that provider.
+
+This template requires an API key for clients (upstream's default is no
+authentication) and runs as nobody:users (99:100) with all capabilities
+dropped.
+  </Overview>
+
+  <Support>https://github.com/simonlehmann/unraid-templates/issues</Support>
+  <Project>https://github.com/cognisrun/mnemory</Project>
+  <TemplateURL>https://raw.githubusercontent.com/simonlehmann/unraid-templates/main/mnemory/mnemory.xml</TemplateURL>
+  <ReadMe>https://raw.githubusercontent.com/simonlehmann/unraid-templates/main/mnemory/README.md</ReadMe>
+
+  <Category>AI: Productivity: Tools:Utilities</Category>
+  <ExtraSearchTerms>mcp memory ai llm agent claude chatgpt openai ollama open webui cursor qdrant vector rag</ExtraSearchTerms>
+  <Requires>An OpenAI API key, or an OpenAI-compatible server (e.g. Ollama) with a chat model and an embedding model. Choose the embedding model before storing anything: changing it later means reindexing. The container runs as nobody:users (99:100) and cannot fix folder ownership itself: if it stops with "unable to open database file" after restoring or moving the appdata folder, run in the Unraid terminal: chown -R 99:100 /mnt/user/appdata/mnemory (adjust the path if you changed Appdata).</Requires>
+
+  <Date>2026-12-29</Date>
+  <Changes>Initial template (mnemory 1.17.2)</Changes>
+  <License>Apache-2.0</License>
+
+  <!-- Unraid passes a blank field as an empty string, not as unset. mnemory falls back to its own
+       default only when a variable is unset, and stops with an error on an empty number, instruction
+       mode or log level. Those fields therefore carry upstream's default and are Required. -->
+
+  <Config Name="WebUI Port" Target="8050" Default="8050" Mode="tcp" Description="Port for the web UI (/ui/), MCP (/mcp) and REST API (/api), over plain HTTP. Don't forward it to the internet - put a TLS reverse proxy in front for remote access." Type="Port" Display="always" Required="true" Mask="false"/>
+  <Config Name="Appdata" Target="/data" Default="/mnt/user/appdata/mnemory" Mode="rw" Description="All memories, artifacts and sessions. Must be writable by nobody:users (99:100). Best kept on a cache/SSD pool. Stop the container before backing it up." Type="Path" Display="always" Required="true" Mask="false"/>
+  <Config Name="Client API Keys" Target="MCP_API_KEYS" Default="" Description="Keys that clients and the web UI sign in with, as JSON mapping each key to a user name, e.g. {&quot;long-random-key&quot;: &quot;alex&quot;}. Make up your own keys (openssl rand -hex 32). A user name of &quot;*&quot; lets a key act for any user. Use double quotes only: invalid JSON stops the container." Type="Variable" Display="always" Required="true" Mask="true"/>
+  <Config Name="LLM API Key" Target="LLM_API_KEY" Default="" Description="API key for the model provider, e.g. your OpenAI key. mnemory won't start without one: for a local server that needs no key, enter none." Type="Variable" Display="always" Required="true" Mask="true"/>
+  <Config Name="LLM Base URL" Target="LLM_BASE_URL" Default="" Description="OpenAI-compatible endpoint, e.g. http://192.168.1.10:11434/v1 for Ollama. Use the LAN IP or container name, not localhost (that is this container). Empty means OpenAI." Type="Variable" Display="always" Required="false" Mask="false"/>
+  <Config Name="LLM Model" Target="LLM_MODEL" Default="gpt-5.4-mini" Description="Model that extracts and deduplicates memories. Must support structured (JSON) output." Type="Variable" Display="always" Required="true" Mask="false"/>
+  <Config Name="Embedding Model" Target="EMBED_MODEL" Default="text-embedding-3-small" Description="Model that turns memories into search vectors, e.g. nomic-embed-text on Ollama. Choose before storing anything: changing it later means reindexing." Type="Variable" Display="always" Required="true" Mask="false"/>
+  <Config Name="Embedding Dimensions" Target="EMBED_DIMS" Default="1536" Description="Must match the embedding model's output size: text-embedding-3-small 1536, bge-m3 1024, nomic-embed-text 768. Fixed once memories are stored." Type="Variable" Display="always" Required="true" Mask="false"/>
+
+  <Config Name="Embedding Base URL" Target="EMBED_BASE_URL" Default="" Description="Only if embeddings come from a different server than the LLM. Empty uses LLM Base URL." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="Embedding API Key" Target="EMBED_API_KEY" Default="" Description="Only if embeddings use a different key. Empty uses LLM API Key." Type="Variable" Display="advanced" Required="false" Mask="true"/>
+  <Config Name="LLM Max Tokens" Target="LLM_MAX_TOKENS" Default="16384" Description="Maximum tokens generated per LLM call. Lower it if a local server rejects requests for exceeding the model's context length. Can't be empty." Type="Variable" Display="advanced" Required="true" Mask="false"/>
+  <Config Name="LLM Reasoning Effort" Target="LLM_REASONING_EFFORT" Default="" Description="none, minimal, low, medium or high. Empty leaves it to the provider." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="LLM Extra Body" Target="LLM_EXTRA_BODY" Default="" Description="JSON object of provider-specific fields sent with every LLM call, e.g. {&quot;chat_template_kwargs&quot;: {&quot;enable_thinking&quot;: false}} to turn thinking off on vLLM." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+
+  <Config Name="Instruction Mode" Target="INSTRUCTION_MODE" Default="proactive" Description="How strongly clients are told to use memory: passive (when asked or clearly relevant), proactive (search and store automatically) or personality (proactive, and agents develop their own identity). Can't be empty." Type="Variable" Display="advanced" Required="true" Mask="false"/>
+  <Config Name="Automatic Check Interval" Target="FSCK_AUTO_INTERVAL" Default="0" Description="Hours between automatic memory checks, which find and fix duplicates, contradictions and quality problems using the LLM. 0 turns them off; you can still run a check from the web UI. Can't be empty." Type="Variable" Display="advanced" Required="true" Mask="false"/>
+  <Config Name="Server Base URL" Target="SERVER_BASE_URL" Default="" Description="Address clients use to reach mnemory, e.g. https://mnemory.home.arpa. Used in artifact download links. Empty makes them relative paths." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+
+  <Config Name="Qdrant Host" Target="QDRANT_HOST" Default="" Description="Optional external Qdrant server (host name or IP only). Empty uses the embedded database in Appdata. Existing memories are not moved when you change this." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="Qdrant Port" Target="QDRANT_PORT" Default="6333" Description="Only used with Qdrant Host. Can't be empty." Type="Variable" Display="advanced" Required="true" Mask="false"/>
+  <Config Name="Qdrant API Key" Target="QDRANT_API_KEY" Default="" Description="Only used with Qdrant Host, if that server needs a key." Type="Variable" Display="advanced" Required="false" Mask="true"/>
+
+  <Config Name="Health Check Port" Target="MGMT_PORT" Default="9090" Description="Internal port for the container's health check. Without it the health check gets 401 Unauthorized and Unraid shows the container as unhealthy. It isn't published, so it can't clash with other containers. Can't be empty." Type="Variable" Display="advanced" Required="true" Mask="false"/>
+  <Config Name="Health Check Listen Address" Target="MGMT_HOST" Default="127.0.0.1" Description="Keeps the health check port, which needs no sign-in and also serves metrics, inside the container. Set 0.0.0.0 only to let Prometheus on the same Docker network scrape it." Type="Variable" Display="advanced" Required="true" Mask="false"/>
+  <Config Name="Log Level" Target="LOG_LEVEL" Default="INFO" Description="DEBUG, INFO, WARNING or ERROR. Can't be empty." Type="Variable" Display="advanced" Required="true" Mask="false"/>
+
+</Container>
